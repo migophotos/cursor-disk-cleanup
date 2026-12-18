@@ -32,6 +32,16 @@ Switch back with `--lang en`, or with the Language menu at the bottom of the win
 
 Quit Cursor with Cmd+Q on a Mac (closing the window leaves it running). On Windows and Linux, quit the application the usual way. Then come back to this window.
 
+## Mac desktop shortcut
+
+The repository includes `shortcut/Cursor Disk Cleanup.app`. This puts it on the Desktop and points it at the folder you cloned:
+
+```bash
+./shortcut/install-on-desktop.sh
+```
+
+Double-click **Cursor Disk Cleanup**. No Terminal window. If you move the clone, run the installer again. The first time macOS may refuse an unsigned app: right-click the icon, choose Open, then Open.
+
 ## Where Cursor stores data
 
 | System | Folder |
@@ -48,7 +58,7 @@ python3 -m unittest discover -s tests -t .
 
 ## Как пользоваться
 
-Окно по-английски. Русский включается так: `python3 -m cursor_cleanup --lang ru`, либо меню Language внизу окна. Выбор запоминается, обратно — `--lang en`. Три списка, ничего не отмечено. Отметьте строки и подтвердите. Папки проектов удаляются с диска, не в Корзину, и каждый путь показывается ещё раз. Пока Cursor открыт, программа только читает. Полностью выйдите из Cursor (на Mac это Cmd+Q), и окно само продолжит работу.
+Окно по-английски. Русский включается так: `python3 -m cursor_cleanup --lang ru`, либо меню Language внизу окна. Выбор запоминается, обратно — `--lang en`. Ярлык на рабочий стол Mac: `./shortcut/install-on-desktop.sh`, затем двойной щелчок по Cursor Disk Cleanup. Если папку с программой перенесли, команду запускают ещё раз. Три списка, ничего не отмечено. Отметьте строки и подтвердите. Папки проектов удаляются с диска, не в Корзину, и каждый путь показывается ещё раз. Пока Cursor открыт, программа только читает. Полностью выйдите из Cursor (на Mac это Cmd+Q), и окно само продолжит работу.
 
 ## License
 

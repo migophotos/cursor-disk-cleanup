@@ -1,0 +1,25 @@
+#!/bin/bash
+# Opens the cleanup window. The Desktop copy remembers the clone folder.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+CONTENTS="$(cd "$HERE/.." && pwd)"
+ROOT=""
+if [[ -n "${CURSOR_CLEANUP_ROOT:-}" ]]; then
+  ROOT="$CURSOR_CLEANUP_ROOT"
+elif [[ -f "$CONTENTS/Resources/install-root" ]]; then
+  ROOT="$(tr -d '\r\n' < "$CONTENTS/Resources/install-root")"
+else
+  CANDIDATE="$(cd "$HERE/../../../.." && pwd)"
+  if [[ -f "$CANDIDATE/cursor_cleanup/__main__.py" ]]; then
+    ROOT="$CANDIDATE"
+  fi
+fi
+if [[ -z "$ROOT" ]]; then
+  ROOT="$HOME/Documents/cursor-disk-cleanup"
+fi
+cd "$ROOT" || exit 1
+export PYTHONPATH="$ROOT"
+PY="/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python"
+if [[ ! -x "$PY" ]]; then
+  PY="$(command -v python3)"
+fi
+exec "$PY" -m cursor_cleanup
