@@ -1,0 +1,47 @@
+# Cursor disk cleanup
+
+A small desktop program that shows what is taking space in Cursor and deletes only the rows you mark.
+
+It can run while Cursor is open. Until you mark rows and confirm, it only reads. Deletion starts after Cursor has fully quit, and the window stays up to show progress.
+
+## What the three lists are
+
+- **Chats** — your chats, largest first. Mark the ones to remove. Stored pieces that no remaining chat needs go with them. The database file shrinks only after that, and only when the disk has room for a second copy of what remains.
+- **Cursor copies** — checkpoint copies Cursor keeps so the agent can undo its own edits. Removing one does not touch the project folder.
+- **Project folders** — only folders Cursor has opened. A marked folder is deleted from disk, not moved to the Trash. The path and the git remote are shown again before that happens. Nothing is marked for you.
+
+The program does not look through your whole home folder.
+
+## Run
+
+Python 3.10 or newer. No extra packages. On Debian or Ubuntu, install `python3-tk` if the window does not open.
+
+```bash
+git clone https://github.com/migophotos/cursor-disk-cleanup.git
+cd cursor-disk-cleanup
+python3 -m cursor_cleanup
+```
+
+Quit Cursor with Cmd+Q on a Mac (closing the window leaves it running). On Windows and Linux, quit the application the usual way. Then come back to this window.
+
+## Where Cursor stores data
+
+| System | Folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/Cursor` |
+| Linux | `~/.config/Cursor` or `$XDG_CONFIG_HOME/Cursor` |
+| Windows | `%APPDATA%\Cursor` |
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -t .
+```
+
+## Как пользоваться
+
+Окно на русском, если русский стоит первым языком системы. Три списка, ничего не отмечено. Отметьте строки и подтвердите. Папки проектов удаляются с диска, не в Корзину, и каждый путь показывается ещё раз. Пока Cursor открыт, программа только читает. Полностью выйдите из Cursor (на Mac это Cmd+Q), и окно само продолжит работу.
+
+## License
+
+[MIT](LICENSE)
