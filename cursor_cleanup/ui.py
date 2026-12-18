@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
 import queue
-import sys
 import threading
 import time
 import tkinter as tk
@@ -16,7 +16,14 @@ from cursor_cleanup.models import Inventory
 from cursor_cleanup.paths import database_path, snapshot_roots, support_dir
 from cursor_cleanup.process import CursorIsOpen, cursor_running
 from cursor_cleanup.scan import load_inventory
-from cursor_cleanup.text import language, translate
+from cursor_cleanup.text import (
+    LANGUAGE_NAMES,
+    preference_path,
+    read_language,
+    resolve_language,
+    translate,
+    write_language,
+)
 
 POLL_MS = 200
 
@@ -45,10 +52,10 @@ def format_when(updated_ms: int | None) -> str:
 
 
 class App:
-    def __init__(self, root: tk.Tk, support: Path | None = None) -> None:
+    def __init__(self, root: tk.Tk, support: Path | None = None, lang: str = "en") -> None:
         self.root = root
         self.support = support if support is not None else support_dir()
-        self.lang = language()
+        self.lang = lang if lang in LANGUAGE_NAMES else "en"
         self.events: queue.Queue = queue.Queue()
         self.inventory: Inventory | None = None
         self.marked_chats: set[str] = set()
@@ -78,6 +85,7 @@ class App:
         ttk.Label(top, textvariable=self.db_line).pack(anchor="w", pady=(4, 8))
         self.notebook = ttk.Notebook(top)
         self.notebook.pack(fill="both", expand=True)
+        self.hint_labels: list[ttk.Label] = []
         self.chats = self._tree(
             self.tr("tab_chats"),
             self.tr("hint_chats"),
@@ -106,13 +114,27 @@ class App:
         buttons.pack(fill="x", pady=(10, 0))
         self.refresh_button = ttk.Button(buttons, text=self.tr("refresh"), command=self.refresh)
         self.refresh_button.pack(side="left")
+        self.lang_label = ttk.Label(buttons, text=self.tr("lang_label"))
+        self.lang_label.pack(side="left", padx=(16, 6))
+        self.lang_choice = tk.StringVar(value=LANGUAGE_NAMES[self.lang])
+        self.lang_box = ttk.Combobox(
+            buttons,
+            textvariable=self.lang_choice,
+            values=tuple(LANGUAGE_NAMES.values()),
+            state="readonly",
+            width=12,
+        )
+        self.lang_box.pack(side="left")
+        self.lang_box.bind("<<ComboboxSelected>>", self._on_language)
         self.delete_button = ttk.Button(buttons, text=self.tr("delete"), command=self.delete_marked)
         self.delete_button.pack(side="right")
 
     def _tree(self, tab, hint, columns, headings, widths, marked):
         frame = ttk.Frame(self.notebook, padding=8)
         self.notebook.add(frame, text=tab)
-        ttk.Label(frame, text=hint, wraplength=920).pack(anchor="w", pady=(0, 6))
+        hint_label = ttk.Label(frame, text=hint, wraplength=920)
+        hint_label.pack(anchor="w", pady=(0, 6))
+        self.hint_labels.append(hint_label)
         tree = ttk.Treeview(frame, columns=columns, show="tree headings", selectmode="none")
         tree.column("#0", width=36, stretch=False, anchor="center")
         tree.heading("#0", text="")
@@ -184,14 +206,51 @@ class App:
         except Exception as error:  # shown to the user; the scan itself does not delete
             self.events.put(("failed", str(error)))
 
-    def _show_inventory(self, inventory: Inventory) -> None:
+    def _on_language(self, _event: object | None = None) -> None:
+        if self.working:
+            self.lang_choice.set(LANGUAGE_NAMES[self.lang])
+            return
+        chosen = next(
+            (code for code, name in LANGUAGE_NAMES.items() if name == self.lang_choice.get()),
+            self.lang,
+        )
+        if chosen == self.lang:
+            return
+        self.lang = chosen
+        write_language(preference_path(), chosen)
+        self._apply_language()
+
+    def _apply_language(self) -> None:
+        self.root.title(self.tr("title"))
+        self.lang_label.configure(text=self.tr("lang_label"))
+        for index, key in enumerate(("tab_chats", "tab_copies", "tab_folders")):
+            self.notebook.tab(index, text=self.tr(key))
+        hint_keys = ("hint_chats", "hint_copies", "hint_folders")
+        for label, key in zip(self.hint_labels, hint_keys):
+            label.configure(text=self.tr(key))
+        for tree, keys in (
+            (self.chats, ("col_name", "col_messages", "col_when")),
+            (self.copies, ("col_name", "col_size", "col_where")),
+            (self.folders, ("col_path", "col_size", "col_git")),
+        ):
+            for column, key in zip(tree["columns"], keys):
+                tree.heading(column, text=self.tr(key))
+        count = len(self.marked_chats) + len(self.marked_copies) + len(self.marked_folders)
+        self.refresh_button.configure(text=self.tr("refresh"))
+        self.delete_button.configure(text=self.tr("delete_n", n=count) if count else self.tr("delete"))
+        if self.inventory is not None and not self.scanning:
+            self._show_inventory(self.inventory, keep_marks=True)
+        elif self.scanning:
+            self.status.set(self.tr("reading"))
+
+    def _show_inventory(self, inventory: Inventory, keep_marks: bool = False) -> None:
         self.inventory = inventory
         self.scanning = False
         for tree in (self.chats, self.copies, self.folders):
             tree.delete(*tree.get_children())
         for chat in inventory.chats:
             name = chat.name.strip() or self.tr("untitled")
-            self.chats.insert("", "end", iid=chat.id, values=(
+            self.chats.insert("", "end", iid=chat.id, text="✓" if keep_marks and chat.id in self.marked_chats else "", values=(
                 name,
                 format_count(chat.messages, self.lang),
                 format_when(chat.updated_ms),
@@ -199,7 +258,7 @@ class App:
         for index, copy in enumerate(inventory.snapshots):
             row = f"copy-{index}"
             self.copy_paths[row] = copy.path
-            self.copies.insert("", "end", iid=row, values=(
+            self.copies.insert("", "end", iid=row, text="✓" if keep_marks and row in self.marked_copies else "", values=(
                 copy.label,
                 format_size(copy.size),
                 str(copy.path),
@@ -223,6 +282,7 @@ class App:
                 "",
                 "end",
                 iid=row,
+                text="✓" if keep_marks and row in self.marked_folders else "",
                 values=(str(folder.path), size, git),
                 tags=("missing",) if folder.missing else (),
             )
@@ -251,6 +311,7 @@ class App:
         self.working = True
         self.refresh_button.state(["disabled"])
         self.delete_button.state(["disabled"])
+        self.lang_box.state(["disabled"])
         self.status.set(self.tr("quit_cursor"))
         threading.Thread(
             target=self._delete,
@@ -389,12 +450,14 @@ class App:
                     self.status.set(self.tr("cursor_returned"))
                     self.refresh_button.state(["!disabled"])
                     self.delete_button.state(["!disabled"])
+                    self.lang_box.state(["!disabled"])
                 elif kind == "failed":
                     self.working = False
                     self.scanning = False
                     self.status.set(self.tr("error", error=payload))
                     self.refresh_button.state(["!disabled"])
                     self.delete_button.state(["!disabled"])
+                    self.lang_box.state(["!disabled"])
         except queue.Empty:
             pass
         self.root.after(POLL_MS, self._poll)
@@ -411,9 +474,18 @@ class App:
         self.root.destroy()
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="cursor_cleanup")
+    parser.add_argument(
+        "--lang",
+        choices=tuple(LANGUAGE_NAMES),
+        help="Window language. English is the default. ru turns Russian on and remembers it.",
+    )
+    args = parser.parse_args(argv)
+    if args.lang:
+        write_language(preference_path(), args.lang)
     root = tk.Tk()
-    App(root)
+    App(root, lang=resolve_language(args.lang, read_language(preference_path())))
     root.mainloop()
 
 

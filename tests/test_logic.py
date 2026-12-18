@@ -12,7 +12,7 @@ from pathlib import Path
 from cursor_cleanup.cleanup import expand_drop, hashes_in, purge_chats, state_bytes
 from cursor_cleanup.safety import UnsafePath, ensure_folder_deletable, ensure_snapshot_deletable
 from cursor_cleanup.scan import file_uri_to_path, project_folders, snapshot_label
-from cursor_cleanup.text import language_from
+from cursor_cleanup.text import read_language, resolve_language, write_language
 
 
 def header(composer_id: str, parent: str = "", root: str = "") -> dict:
@@ -20,10 +20,21 @@ def header(composer_id: str, parent: str = "", root: str = "") -> dict:
 
 
 class LanguageTests(unittest.TestCase):
-    def test_russian_anywhere_in_the_list(self) -> None:
-        self.assertEqual(language_from(["en-IL", "he-IL", "ru-IL"]), "ru")
-        self.assertEqual(language_from(["en-US"]), "en")
-        self.assertEqual(language_from([]), "en")
+    def test_english_unless_asked(self) -> None:
+        self.assertEqual(resolve_language(None, None), "en")
+        self.assertEqual(resolve_language(None, "ru"), "ru")
+        self.assertEqual(resolve_language("ru", "en"), "ru")
+        self.assertEqual(resolve_language("en", "ru"), "en")
+        self.assertEqual(resolve_language("nope", "nope"), "en")
+
+    def test_saved_language_round_trip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "language"
+            self.assertIsNone(read_language(path))
+            write_language(path, "ru")
+            self.assertEqual(read_language(path), "ru")
+            path.write_text("fr\n", encoding="utf-8")
+            self.assertIsNone(read_language(path))
 
 
 class HashTests(unittest.TestCase):

@@ -1,10 +1,10 @@
-"""Window text. Russian when the Mac's preferred language is Russian."""
+"""Window text. English unless Russian was asked for."""
 
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
+from pathlib import Path
 
 STRINGS = {
     "en": {
@@ -55,6 +55,7 @@ STRINGS = {
         "cursor_returned": "Cursor opened again, so the cleanup stopped. Quit it completely, then mark the rows and remove them once more.",
         "no_db": "Cursor's chat database was not found.",
         "close": "Close",
+        "lang_label": "Language",
     },
     "ru": {
         "title": "Очистка диска Cursor",
@@ -104,45 +105,45 @@ STRINGS = {
         "cursor_returned": "Cursor снова открылся, поэтому очистка остановилась. Закройте его полностью и уберите отмеченное ещё раз.",
         "no_db": "База диалогов Cursor не найдена.",
         "close": "Закрыть",
+        "lang_label": "Язык",
     },
 }
 
+LANGUAGE_NAMES = {"en": "English", "ru": "Русский"}
 
-def _language_codes() -> list[str]:
-    ordered: list[str] = []
+
+def preference_path() -> Path:
+    """Where the chosen language is remembered. This is not Cursor's own folder."""
     if sys.platform == "darwin":
-        try:
-            out = subprocess.run(
-                ["defaults", "read", "-g", "AppleLanguages"],
-                capture_output=True,
-                text=True,
-                timeout=3,
-                check=False,
-            )
-            for line in out.stdout.splitlines():
-                token = line.strip().strip('",')
-                if token and token not in {"(", ")"}:
-                    ordered.append(token)
-        except (OSError, subprocess.SubprocessError):
-            pass
-    for name in ("LANG", "LC_ALL"):
-        value = os.environ.get(name, "")
-        if value:
-            ordered.append(value)
-    return ordered
+        root = Path.home() / "Library/Application Support"
+    elif sys.platform == "win32":
+        root = Path(os.environ.get("APPDATA") or Path.home())
+    else:
+        config = os.environ.get("XDG_CONFIG_HOME")
+        root = Path(config) if config else Path.home() / ".config"
+    return root / "cursor-disk-cleanup" / "language"
 
 
-def language_from(codes: list[str]) -> str:
-    """Russian when Russian is one of the preferred languages, otherwise English."""
-    for item in codes:
-        code = item.lower().replace("_", "-").split("-", 1)[0]
-        if code == "ru":
-            return "ru"
+def read_language(path: Path) -> str | None:
+    try:
+        text = path.read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        return None
+    return text if text in LANGUAGE_NAMES else None
+
+
+def write_language(path: Path, lang: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(lang + "\n", encoding="utf-8")
+
+
+def resolve_language(flag: str | None, saved: str | None) -> str:
+    """English, unless this launch or a saved choice says Russian."""
+    if flag in LANGUAGE_NAMES:
+        return flag
+    if saved in LANGUAGE_NAMES:
+        return saved
     return "en"
-
-
-def language() -> str:
-    return language_from(_language_codes())
 
 
 def translate(lang: str, key: str, **values: object) -> str:

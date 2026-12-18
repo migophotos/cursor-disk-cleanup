@@ -22,6 +22,14 @@ cd cursor-disk-cleanup
 python3 -m cursor_cleanup
 ```
 
+The window is in English. Russian, remembered for the next launch:
+
+```bash
+python3 -m cursor_cleanup --lang ru
+```
+
+Switch back with `--lang en`, or with the Language menu at the bottom of the window.
+
 Quit Cursor with Cmd+Q on a Mac (closing the window leaves it running). On Windows and Linux, quit the application the usual way. Then come back to this window.
 
 ## Where Cursor stores data
@@ -40,7 +48,7 @@ python3 -m unittest discover -s tests -t .
 
 ## Как пользоваться
 
-Окно на русском, если русский стоит первым языком системы. Три списка, ничего не отмечено. Отметьте строки и подтвердите. Папки проектов удаляются с диска, не в Корзину, и каждый путь показывается ещё раз. Пока Cursor открыт, программа только читает. Полностью выйдите из Cursor (на Mac это Cmd+Q), и окно само продолжит работу.
+Окно по-английски. Русский включается так: `python3 -m cursor_cleanup --lang ru`, либо меню Language внизу окна. Выбор запоминается, обратно — `--lang en`. Три списка, ничего не отмечено. Отметьте строки и подтвердите. Папки проектов удаляются с диска, не в Корзину, и каждый путь показывается ещё раз. Пока Cursor открыт, программа только читает. Полностью выйдите из Cursor (на Mac это Cmd+Q), и окно само продолжит работу.
 
 ## License
 
